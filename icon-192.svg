@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="40" fill="#0f0f1a"/>
+  <rect width="192" height="192" rx="40" fill="url(#g)"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1e35"/>
+      <stop offset="100%" stop-color="#0f0f1a"/>
+    </linearGradient>
+  </defs>
+  <!-- Bell shape -->
+  <circle cx="96" cy="56" r="8" fill="#b8f03a"/>
+  <path d="M60 120 Q60 80 96 76 Q132 80 132 120 L132 128 L60 128 Z" fill="#b8f03a" opacity="0.9"/>
+  <rect x="52" y="124" width="88" height="10" rx="5" fill="#b8f03a"/>
+  <rect x="84" y="136" width="24" height="12" rx="6" fill="#b8f03a" opacity="0.7"/>
+</svg>

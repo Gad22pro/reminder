@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0f0f1a"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="RemindMe"/>
+<meta name="description" content="Your personal reminder system"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.svg"/>
+<title>RemindMe</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f0f1a;--bg2:#17172a;--bg3:#1e1e35;--bg4:#252540;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#f0f0ff;--text2:#8888aa;--text3:#4a4a6a;
+  --lime:#b8f03a;--pink:#f03a8c;--cyan:#3ae0f0;
+  --amber:#f0a83a;--purple:#9b5af0;--red:#f05a5a;
+  --r:14px;--rr:20px;
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+/* ── APP SHELL ── */
+.app{display:flex;flex-direction:column;height:100vh;max-width:430px;margin:0 auto;position:relative}
+
+/* ── HEADER ── */
+.header{padding:52px 20px 16px;background:var(--bg);flex-shrink:0}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.header-greeting{font-size:13px;color:var(--text2)}
+.header-name{font-size:24px;font-weight:700;color:var(--text);letter-spacing:-.02em}
+.header-name span{color:var(--lime)}
+.header-date{font-size:12px;color:var(--text3);margin-top:2px}
+.notif-btn{width:40px;height:40px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;position:relative;transition:background .2s}
+.notif-btn:active{background:var(--bg4)}
+.notif-badge{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red);border:1.5px solid var(--bg);display:none}
+.notif-badge.show{display:block}
+
+/* ── STATS BAR ── */
+.stats-bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:0 20px 16px;flex-shrink:0}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;text-align:center}
+.stat-num{font-size:22px;font-weight:700;color:var(--text);line-height:1}
+.stat-lbl{font-size:10px;color:var(--text3);margin-top:3px;letter-spacing:.04em;text-transform:uppercase}
+.stat.today .stat-num{color:var(--lime)}
+.stat.upcoming .stat-num{color:var(--cyan)}
+.stat.done .stat-num{color:var(--text3)}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:6px;padding:0 20px 14px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:7px 18px;border-radius:100px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;border:1px solid var(--border);color:var(--text2);background:transparent;transition:all .2s;flex-shrink:0}
+.tab.active{background:var(--lime);color:#0f0f1a;border-color:var(--lime);font-weight:700}
+
+/* ── SCROLL CONTENT ── */
+.scroll{flex:1;overflow-y:auto;padding:0 20px;padding-bottom:100px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ── SECTION LABEL ── */
+.section-lbl{font-size:11px;font-weight:600;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin:16px 0 10px}
+
+/* ── REMINDER CARD ── */
+.reminder-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rr);padding:16px;margin-bottom:10px;display:flex;align-items:flex-start;gap:14px;transition:transform .15s,border-color .2s;position:relative;overflow:hidden;cursor:pointer}
+.reminder-card:active{transform:scale(.98)}
+.reminder-card.done-card{opacity:.45}
+.reminder-card.done-card .rc-title{text-decoration:line-through}
+.reminder-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px}
+.reminder-card.priority-high::before{background:var(--red)}
+.reminder-card.priority-medium::before{background:var(--amber)}
+.reminder-card.priority-low::before{background:var(--lime)}
+.reminder-card.overdue{border-color:rgba(240,90,90,.25);background:rgba(240,90,90,.04)}
+
+.rc-check{width:24px;height:24px;border-radius:50%;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;cursor:pointer;transition:all .2s}
+.rc-check.checked{background:var(--lime);border-color:var(--lime)}
+.rc-check svg{width:12px;height:12px;stroke:#0f0f1a;stroke-width:2.5;fill:none;display:none}
+.rc-check.checked svg{display:block}
+
+.rc-body{flex:1;min-width:0}
+.rc-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rc-time{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:4px}
+.rc-time svg{width:12px;height:12px;stroke:currentColor;stroke-width:2;fill:none}
+.rc-tag{font-size:10px;font-weight:600;padding:2px 8px;border-radius:100px;letter-spacing:.04em}
+.rc-tag.work{background:rgba(155,90,240,.15);color:var(--purple)}
+.rc-tag.personal{background:rgba(58,224,240,.15);color:var(--cyan)}
+.rc-tag.health{background:rgba(240,168,58,.15);color:var(--amber)}
+.rc-tag.study{background:rgba(184,240,58,.15);color:var(--lime)}
+.rc-tag.other{background:rgba(136,136,170,.15);color:var(--text2)}
+.rc-overdue-lbl{font-size:10px;font-weight:700;color:var(--red);letter-spacing:.04em}
+.rc-recur{font-size:10px;color:var(--text3);display:flex;align-items:center;gap:3px}
+
+.rc-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0}
+.rc-del{width:28px;height:28px;border-radius:50%;background:rgba(240,90,90,.1);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s}
+.rc-del:active{background:rgba(240,90,90,.25)}
+.rc-del svg{width:13px;height:13px;stroke:var(--red);stroke-width:2;fill:none}
+.rc-alarm{font-size:16px;line-height:1}
+
+/* ── EMPTY STATE ── */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center}
+.empty-icon{font-size:52px;margin-bottom:16px;opacity:.4}
+.empty-title{font-size:17px;font-weight:600;color:var(--text);margin-bottom:6px}
+.empty-sub{font-size:14px;color:var(--text3);line-height:1.6}
+
+/* ── FAB ── */
+.fab{position:fixed;bottom:86px;right:calc(50% - 215px + 20px);width:56px;height:56px;border-radius:50%;background:var(--lime);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 24px rgba(184,240,58,.35);transition:transform .2s,box-shadow .2s;z-index:50}
+.fab:active{transform:scale(.92)}
+.fab svg{width:26px;height:26px;stroke:#0f0f1a;stroke-width:2.5;fill:none}
+@media(max-width:430px){.fab{right:20px}}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(15,15,26,.92);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;padding:8px 0 20px;z-index:50}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;padding:4px 0;transition:opacity .2s}
+.bn-item svg{width:22px;height:22px;stroke:var(--text3);stroke-width:1.8;fill:none;transition:stroke .2s}
+.bn-item span{font-size:10px;color:var(--text3);transition:color .2s;letter-spacing:.03em}
+.bn-item.active svg{stroke:var(--lime)}
+.bn-item.active span{color:var(--lime)}
+
+/* ── MODAL OVERLAY ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s;backdrop-filter:blur(4px)}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--bg2);border-radius:28px 28px 0 0;padding:24px 20px 40px;width:100%;max-width:430px;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,0,.15,1);max-height:92vh;overflow-y:auto}
+.overlay.open .modal{transform:translateY(0)}
+.modal-handle{width:40px;height:4px;background:var(--bg4);border-radius:2px;margin:0 auto 24px}
+.modal-title{font-size:18px;font-weight:700;color:var(--text);margin-bottom:20px;letter-spacing:-.01em}
+
+/* ── FORM ── */
+.field{margin-bottom:16px}
+.field label{display:block;font-size:11px;font-weight:600;color:var(--text2);letter-spacing:.07em;text-transform:uppercase;margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:13px 14px;font-size:15px;color:var(--text);outline:none;font-family:inherit;transition:border-color .2s;-webkit-appearance:none;appearance:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:rgba(184,240,58,.5)}
+.field input::placeholder,.field textarea::placeholder{color:var(--text3)}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238888aa' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.field select option{background:var(--bg3)}
+.field textarea{min-height:80px;resize:none}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.priority-row{display:flex;gap:8px}
+.priority-btn{flex:1;padding:10px;border-radius:10px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;text-align:center;transition:all .2s;font-family:inherit}
+.priority-btn.sel-high{background:rgba(240,90,90,.15);border-color:rgba(240,90,90,.4);color:var(--red)}
+.priority-btn.sel-medium{background:rgba(240,168,58,.15);border-color:rgba(240,168,58,.4);color:var(--amber)}
+.priority-btn.sel-low{background:rgba(184,240,58,.15);border-color:rgba(184,240,58,.4);color:var(--lime)}
+.recur-row{display:flex;gap:7px;flex-wrap:wrap}
+.recur-btn{padding:7px 14px;border-radius:100px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;transition:all .2s;font-family:inherit}
+.recur-btn.active{background:rgba(184,240,58,.12);border-color:rgba(184,240,58,.4);color:var(--lime)}
+.save-btn{width:100%;padding:16px;background:var(--lime);color:#0f0f1a;border:none;border-radius:100px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .2s,transform .15s;margin-top:8px}
+.save-btn:active{transform:scale(.97)}
+
+/* ── ALARM MODAL ── */
+.alarm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;opacity:0;pointer-events:none;transition:opacity .3s}
+.alarm-overlay.ringing{opacity:1;pointer-events:all}
+.alarm-card{background:var(--bg2);border-radius:28px;padding:36px 28px;text-align:center;width:100%;max-width:340px;border:1px solid rgba(184,240,58,.2);box-shadow:0 0 60px rgba(184,240,58,.1);animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 40px rgba(184,240,58,.08)}50%{box-shadow:0 0 80px rgba(184,240,58,.22)}}
+.alarm-emoji{font-size:56px;margin-bottom:16px;display:block;animation:ring 0.5s ease-in-out infinite alternate}
+@keyframes ring{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+.alarm-label{font-size:13px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.alarm-title{font-size:22px;font-weight:700;color:var(--text);margin-bottom:6px;letter-spacing:-.01em}
+.alarm-time{font-size:14px;color:var(--lime);margin-bottom:28px}
+.alarm-dismiss{width:100%;padding:15px;background:var(--lime);color:#0f0f1a;border:none;border-radius:100px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+.alarm-snooze{width:100%;padding:13px;background:transparent;color:var(--text2);border:1px solid var(--border2);border-radius:100px;font-size:14px;cursor:pointer;font-family:inherit;margin-top:10px}
+
+/* ── TOAST ── */
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-80px);background:var(--bg3);border:1px solid var(--border2);border-radius:100px;padding:10px 20px;font-size:13px;color:var(--text);z-index:300;transition:transform .3s;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ── NOTIF PERMISSION BANNER ── */
+.notif-banner{background:rgba(184,240,58,.08);border:1px solid rgba(184,240,58,.2);border-radius:var(--r);padding:12px 16px;margin:0 20px 14px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.notif-banner-text{font-size:13px;color:var(--text2);flex:1;line-height:1.4}
+.notif-banner-text strong{color:var(--lime);display:block;font-size:12px}
+.notif-banner-icon{font-size:22px;flex-shrink:0}
+.notif-banner.hidden{display:none}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-greeting">Good <span id="timeGreeting">morning</span> 👋</div>
+        <div class="header-name">Remind<span>Me</span></div>
+        <div class="header-date" id="headerDate"></div>
+      </div>
+      <div class="notif-btn" onclick="requestNotifPermission()" title="Enable notifications">
+        🔔
+        <div class="notif-badge" id="notifBadge"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION PERMISSION BANNER -->
+  <div class="notif-banner" id="notifBanner" onclick="requestNotifPermission()">
+    <div class="notif-banner-icon">🔔</div>
+    <div class="notif-banner-text">
+      <strong>Enable notifications</strong>
+      Tap to allow reminders to reach you even when the app is in background.
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-bar">
+    <div class="stat today"><div class="stat-num" id="statToday">0</div><div class="stat-lbl">Today</div></div>
+    <div class="stat upcoming"><div class="stat-num" id="statUpcoming">0</div><div class="stat-lbl">Upcoming</div></div>
+    <div class="stat done"><div class="stat-num" id="statDone">0</div><div class="stat-lbl">Done</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" data-tab="today" onclick="switchTab('today',this)">Today</div>
+    <div class="tab" data-tab="upcoming" onclick="switchTab('upcoming',this)">Upcoming</div>
+    <div class="tab" data-tab="all" onclick="switchTab('all',this)">All</div>
+    <div class="tab" data-tab="done" onclick="switchTab('done',this)">Done ✓</div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="scroll" id="mainScroll"></div>
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="openModal()" aria-label="Add reminder">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="bn-item active" onclick="switchView('home',this)">
+    <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1z"/><path d="M9 21V12h6v9"/></svg>
+    <span>Home</span>
+  </div>
+  <div class="bn-item" onclick="switchView('calendar',this)">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <span>Calendar</span>
+  </div>
+  <div class="bn-item" onclick="switchView('settings',this)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <span>Settings</span>
+  </div>
+</div>
+
+<!-- ADD REMINDER MODAL -->
+<div class="overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">New Reminder</div>
+    <div class="field">
+      <label>Title *</label>
+      <input type="text" id="fTitle" placeholder="What do you need to do?" maxlength="80"/>
+    </div>
+    <div class="field">
+      <label>Note (optional)</label>
+      <textarea id="fNote" placeholder="Add more details…"></textarea>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Date *</label>
+        <input type="date" id="fDate"/>
+      </div>
+      <div class="field">
+        <label>Time *</label>
+        <input type="time" id="fTime"/>
+      </div>
+    </div>
+    <div class="field">
+      <label>Category</label>
+      <select id="fCategory">
+        <option value="personal">🙋 Personal</option>
+        <option value="work">💼 Work</option>
+        <option value="study">📚 Study</option>
+        <option value="health">❤️ Health</option>
+        <option value="other">📌 Other</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Priority</label>
+      <div class="priority-row">
+        <button class="priority-btn" data-p="high" onclick="selectPriority('high')">🔴 High</button>
+        <button class="priority-btn sel-medium" data-p="medium" onclick="selectPriority('medium')">🟡 Medium</button>
+        <button class="priority-btn" data-p="low" onclick="selectPriority('low')">🟢 Low</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Repeat</label>
+      <div class="recur-row">
+        <button class="recur-btn active" data-r="none" onclick="selectRecur('none')">None</button>
+        <button class="recur-btn" data-r="daily" onclick="selectRecur('daily')">Daily</button>
+        <button class="recur-btn" data-r="weekly" onclick="selectRecur('weekly')">Weekly</button>
+        <button class="recur-btn" data-r="monthly" onclick="selectRecur('monthly')">Monthly</button>
+      </div>
+    </div>
+    <button class="save-btn" onclick="saveReminder()">Save Reminder</button>
+  </div>
+</div>
+
+<!-- ALARM MODAL -->
+<div class="alarm-overlay" id="alarmOverlay">
+  <div class="alarm-card">
+    <span class="alarm-emoji">⏰</span>
+    <div class="alarm-label">Reminder</div>
+    <div class="alarm-title" id="alarmTitle">Task Title</div>
+    <div class="alarm-time" id="alarmTime">Now</div>
+    <button class="alarm-dismiss" onclick="dismissAlarm()">✓ Got it!</button>
+    <button class="alarm-snooze" onclick="snoozeAlarm()">⏸ Snooze 10 min</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════
+let reminders = JSON.parse(localStorage.getItem('remindme_v2') || '[]');
+let currentTab = 'today';
+let selectedPriority = 'medium';
+let selectedRecur = 'none';
+let alarmInterval = null;
+let currentAlarmId = null;
+let audioCtx = null;
+
+// ══════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════
+function init(){
+  updateHeaderDate();
+  updateGreeting();
+  checkNotifBanner();
+  render();
+  startChecker();
+  // Migrate old data
+  reminders.forEach(r => { if(!r.id) r.id = uid(); if(!r.category) r.category='personal'; if(!r.recur) r.recur='none'; if(!r.priority) r.priority='medium'; });
+  save();
+  // Set default date/time for form
+  const now = new Date();
+  document.getElementById('fDate').value = toDateStr(now);
+  document.getElementById('fTime').value = toTimeStr(now);
+  document.getElementById('fDate').min = toDateStr(now);
+}
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+function toDateStr(d){ return d.toISOString().split('T')[0]; }
+function toTimeStr(d){ return d.toTimeString().slice(0,5); }
+
+function updateHeaderDate(){
+  const d = new Date();
+  document.getElementById('headerDate').textContent = d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+}
+
+function updateGreeting(){
+  const h = new Date().getHours();
+  const g = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  document.getElementById('timeGreeting').textContent = g;
+}
+
+function save(){ localStorage.setItem('remindme_v2', JSON.stringify(reminders)); }
+
+// ══════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════
+function render(){
+  updateStats();
+  const container = document.getElementById('mainScroll');
+  const now = new Date();
+  const todayStr = toDateStr(now);
+
+  let filtered = [];
+  if(currentTab === 'today'){
+    filtered = reminders.filter(r => !r.done && r.date === todayStr);
+  } else if(currentTab === 'upcoming'){
+    filtered = reminders.filter(r => !r.done && r.date > todayStr);
+  } else if(currentTab === 'all'){
+    filtered = reminders.filter(r => !r.done);
+  } else if(currentTab === 'done'){
+    filtered = reminders.filter(r => r.done);
+  }
+
+  // Sort by date+time
+  filtered.sort((a,b) => (a.date+a.time).localeCompare(b.date+b.time));
+
+  if(filtered.length === 0){
+    const msgs = {
+      today: {icon:'🌟', title:'No reminders today', sub:'Enjoy your free day — or add something!'},
+      upcoming: {icon:'📅', title:'Nothing coming up', sub:'Plan ahead — add a reminder for later.'},
+      all: {icon:'✨', title:'All clear!', sub:'No pending reminders. You\'re on top of things!'},
+      done: {icon:'🎉', title:'Nothing completed yet', sub:'Complete a reminder and it appears here.'}
+    };
+    const m = msgs[currentTab];
+    container.innerHTML = `<div class="empty"><div class="empty-icon">${m.icon}</div><div class="empty-title">${m.title}</div><div class="empty-sub">${m.sub}</div></div>`;
+    return;
+  }
+
+  // Group by date for non-today tabs
+  let html = '';
+  if(currentTab === 'today' || currentTab === 'done'){
+    html = filtered.map(r => cardHTML(r, now)).join('');
+  } else {
+    const groups = {};
+    filtered.forEach(r => {
+      if(!groups[r.date]) groups[r.date] = [];
+      groups[r.date].push(r);
+    });
+    for(const date in groups){
+      const label = formatDateLabel(date);
+      html += `<div class="section-lbl">${label}</div>`;
+      html += groups[date].map(r => cardHTML(r, now)).join('');
+    }
+  }
+  container.innerHTML = html;
+}
+
+function cardHTML(r, now){
+  const dt = new Date(r.date + 'T' + r.time);
+  const isOverdue = !r.done && dt < now;
+  const timeLabel = dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+  const recurIcon = r.recur !== 'none' ? `<span class="rc-recur"><svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" stroke-width="2" fill="none"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>${r.recur}</span>` : '';
+  const overdueLabel = isOverdue ? `<span class="rc-overdue-lbl">OVERDUE</span>` : '';
+
+  return `<div class="reminder-card priority-${r.priority} ${r.done?'done-card':''} ${isOverdue?'overdue':''}" onclick="cardTap(event,'${r.id}')">
+    <div class="rc-check ${r.done?'checked':''}" onclick="toggleDone(event,'${r.id}')">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="rc-body">
+      <div class="rc-title">${escHtml(r.title)}</div>
+      <div class="rc-meta">
+        <span class="rc-time">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          ${timeLabel}
+        </span>
+        <span class="rc-tag ${r.category}">${r.category}</span>
+        ${recurIcon}
+        ${overdueLabel}
+      </div>
+    </div>
+    <div class="rc-actions">
+      <button class="rc-del" onclick="deleteReminder(event,'${r.id}')" aria-label="Delete">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+      </button>
+      <div class="rc-alarm">${r.recur!=='none'?'🔁':isOverdue?'⚠️':'⏰'}</div>
+    </div>
+  </div>`;
+}
+
+function escHtml(s){ const d=document.createElement('div');d.textContent=s;return d.innerHTML; }
+
+function formatDateLabel(dateStr){
+  const d = new Date(dateStr+'T12:00:00');
+  const today = new Date(); today.setHours(12,0,0,0);
+  const tomorrow = new Date(today); tomorrow.setDate(today.getDate()+1);
+  if(d.toDateString()===today.toDateString()) return 'Today';
+  if(d.toDateString()===tomorrow.toDateString()) return 'Tomorrow';
+  return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+}
+
+function updateStats(){
+  const today = toDateStr(new Date());
+  document.getElementById('statToday').textContent = reminders.filter(r=>!r.done&&r.date===today).length;
+  document.getElementById('statUpcoming').textContent = reminders.filter(r=>!r.done&&r.date>today).length;
+  document.getElementById('statDone').textContent = reminders.filter(r=>r.done).length;
+}
+
+// ══════════════════════════════════════
+//  ACTIONS
+// ══════════════════════════════════════
+function toggleDone(e, id){
+  e.stopPropagation();
+  const r = reminders.find(x=>x.id===id);
+  if(!r) return;
+  r.done = !r.done;
+  if(r.done) r.doneAt = Date.now();
+  // Handle recurring
+  if(r.done && r.recur !== 'none'){
+    const next = nextRecurDate(r);
+    if(next){
+      const clone = {...r, id:uid(), date:next, done:false, doneAt:null};
+      reminders.push(clone);
+      showToast(`🔁 Next ${r.recur} reminder scheduled`);
+    }
+  }
+  save(); render();
+  if(r.done) showToast('✅ Marked as done!');
+}
+
+function nextRecurDate(r){
+  const d = new Date(r.date+'T12:00:00');
+  if(r.recur==='daily') d.setDate(d.getDate()+1);
+  else if(r.recur==='weekly') d.setDate(d.getDate()+7);
+  else if(r.recur==='monthly') d.setMonth(d.getMonth()+1);
+  return toDateStr(d);
+}
+
+function deleteReminder(e, id){
+  e.stopPropagation();
+  if(!confirm('Delete this reminder?')) return;
+  reminders = reminders.filter(r=>r.id!==id);
+  save(); render();
+  showToast('🗑 Reminder deleted');
+}
+
+function cardTap(e, id){
+  // Could open detail view in future
+}
+
+// ══════════════════════════════════════
+//  TABS & NAV
+// ══════════════════════════════════════
+function switchTab(tab, el){
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function switchView(view, el){
+  document.querySelectorAll('.bn-item').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  if(view === 'calendar') showToast('📅 Calendar view coming soon!');
+  if(view === 'settings') showToast('⚙️ Settings coming soon!');
+}
+
+// ══════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════
+function openModal(){
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('fTitle').focus();
+}
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+function handleOverlayClick(e){ if(e.target===document.getElementById('modalOverlay')) closeModal(); }
+
+function selectPriority(p){
+  selectedPriority = p;
+  document.querySelectorAll('.priority-btn').forEach(b=>{
+    b.className = 'priority-btn';
+    if(b.dataset.p===p) b.classList.add(`sel-${p}`);
+  });
+}
+
+function selectRecur(r){
+  selectedRecur = r;
+  document.querySelectorAll('.recur-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.r===r);
+  });
+}
+
+function saveReminder(){
+  const title = document.getElementById('fTitle').value.trim();
+  const date  = document.getElementById('fDate').value;
+  const time  = document.getElementById('fTime').value;
+  if(!title){ showToast('⚠️ Please enter a title'); return; }
+  if(!date)  { showToast('⚠️ Please pick a date'); return; }
+  if(!time)  { showToast('⚠️ Please pick a time'); return; }
+
+  const r = {
+    id: uid(),
+    title,
+    note: document.getElementById('fNote').value.trim(),
+    date, time,
+    category: document.getElementById('fCategory').value,
+    priority: selectedPriority,
+    recur: selectedRecur,
+    done: false,
+    doneAt: null,
+    createdAt: Date.now()
+  };
+  reminders.push(r);
+  save();
+
+  // Schedule browser notification
+  scheduleNotification(r);
+
+  // Reset form
+  document.getElementById('fTitle').value='';
+  document.getElementById('fNote').value='';
+  document.getElementById('fDate').value = toDateStr(new Date());
+  document.getElementById('fTime').value = toTimeStr(new Date());
+  document.getElementById('fCategory').value='personal';
+  selectPriority('medium');
+  selectRecur('none');
+  closeModal();
+  render();
+  showToast('🎉 Reminder saved!');
+}
+
+// ══════════════════════════════════════
+//  NOTIFICATIONS
+// ══════════════════════════════════════
+function checkNotifBanner(){
+  if(Notification.permission === 'granted'){
+    document.getElementById('notifBanner').classList.add('hidden');
+  }
+}
+
+function requestNotifPermission(){
+  if(!('Notification' in window)){ showToast('Notifications not supported in this browser'); return; }
+  Notification.requestPermission().then(perm=>{
+    if(perm==='granted'){
+      document.getElementById('notifBanner').classList.add('hidden');
+      showToast('🔔 Notifications enabled!');
+      new Notification('RemindMe', {body:'You\'ll now get reminders on time!', icon:'icon-192.svg'});
+    } else {
+      showToast('⚠️ Please enable notifications in browser settings');
+    }
+  });
+}
+
+function scheduleNotification(r){
+  if(Notification.permission !== 'granted') return;
+  const dt = new Date(r.date+'T'+r.time);
+  const delay = dt - Date.now();
+  if(delay < 0) return;
+  setTimeout(()=>{
+    const existing = reminders.find(x=>x.id===r.id);
+    if(!existing || existing.done) return;
+    new Notification('⏰ ' + r.title, {
+      body: r.note || `Reminder at ${dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`,
+      icon: 'icon-192.svg',
+      badge: 'icon-192.svg',
+      vibrate: [200,100,200],
+      tag: r.id
+    });
+    triggerAlarm(r.id);
+  }, delay);
+}
+
+// Re-schedule notifications for all pending on load
+function rescheduleAll(){
+  if(Notification.permission !== 'granted') return;
+  const now = Date.now();
+  reminders.filter(r=>!r.done).forEach(r=>{
+    const dt = new Date(r.date+'T'+r.time);
+    if(dt > now) scheduleNotification(r);
+  });
+}
+
+// ══════════════════════════════════════
+//  ALARM CHECKER (polls every 30s)
+// ══════════════════════════════════════
+function startChecker(){
+  setInterval(checkAlarms, 30000);
+  checkAlarms();
+  rescheduleAll();
+}
+
+function checkAlarms(){
+  const now = new Date();
+  const nowStr = toDateStr(now) + 'T' + toTimeStr(now);
+  reminders.forEach(r=>{
+    if(r.done) return;
+    const rStr = r.date + 'T' + r.time;
+    // Trigger if within 1 minute window
+    const diff = Math.abs(new Date(rStr) - now);
+    if(diff < 60000 && !r._alerted){
+      r._alerted = true;
+      save();
+      triggerAlarm(r.id);
+    }
+  });
+}
+
+function triggerAlarm(id){
+  const r = reminders.find(x=>x.id===id);
+  if(!r) return;
+  currentAlarmId = id;
+  document.getElementById('alarmTitle').textContent = r.title;
+  const dt = new Date(r.date+'T'+r.time);
+  document.getElementById('alarmTime').textContent = dt.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true}) + ' · ' + dt.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  document.getElementById('alarmOverlay').classList.add('ringing');
+  playBeep();
+}
+
+function dismissAlarm(){
+  document.getElementById('alarmOverlay').classList.remove('ringing');
+  stopBeep();
+  if(currentAlarmId){
+    const r = reminders.find(x=>x.id===currentAlarmId);
+    if(r){ r.done=true; r.doneAt=Date.now(); save(); render(); }
+  }
+  currentAlarmId = null;
+}
+
+function snoozeAlarm(){
+  document.getElementById('alarmOverlay').classList.remove('ringing');
+  stopBeep();
+  if(currentAlarmId){
+    const r = reminders.find(x=>x.id===currentAlarmId);
+    if(r){
+      const newDt = new Date(Date.now() + 10*60*1000);
+      r.date = toDateStr(newDt);
+      r.time = toTimeStr(newDt);
+      r._alerted = false;
+      save(); render();
+      scheduleNotification(r);
+      showToast('⏸ Snoozed for 10 minutes');
+    }
+  }
+  currentAlarmId = null;
+}
+
+// ══════════════════════════════════════
+//  SOUND (Web Audio API beep)
+// ══════════════════════════════════════
+let beepInterval = null;
+function playBeep(){
+  try{
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    beepInterval = setInterval(()=>{
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = 880;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.4);
+      osc.start(); osc.stop(audioCtx.currentTime+0.4);
+    }, 800);
+  } catch(e){}
+}
+function stopBeep(){ if(beepInterval){ clearInterval(beepInterval); beepInterval=null; } if(audioCtx){ audioCtx.close(); audioCtx=null; } }
+
+// ══════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ══════════════════════════════════════
+//  SEED SAMPLE DATA (first run only)
+// ══════════════════════════════════════
+function seedIfEmpty(){
+  if(reminders.length > 0) return;
+  const today = toDateStr(new Date());
+  const now = new Date();
+  const t1 = new Date(now.getTime()+2*60000);
+  const t2 = toTimeStr(new Date(now.getTime()+3*60*60*1000));
+  const tomorrow = toDateStr(new Date(now.getTime()+86400000));
+  reminders = [
+    {id:uid(),title:'Team standup meeting',note:'Daily sync with the team',date:today,time:toTimeStr(t1),category:'work',priority:'high',recur:'daily',done:false,doneAt:null,createdAt:Date.now(),_alerted:false},
+    {id:uid(),title:'Study JavaScript APIs',note:'Focus on Fetch API and Promises',date:today,time:t2,category:'study',priority:'medium',recur:'none',done:false,doneAt:null,createdAt:Date.now(),_alerted:false},
+    {id:uid(),title:'Football practice',note:'Central defender drills',date:tomorrow,time:'17:00',category:'personal',priority:'low',recur:'weekly',done:false,doneAt:null,createdAt:Date.now(),_alerted:false},
+    {id:uid(),title:'Submit assignment',note:'Database design homework',date:tomorrow,time:'23:59',category:'study',priority:'high',recur:'none',done:false,doneAt:null,createdAt:Date.now(),_alerted:false},
+  ];
+  save();
+}
+
+seedIfEmpty();
+init();
+
+// Register service worker for offline + PWA install
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
+HTMLEOF
